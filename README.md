@@ -67,9 +67,11 @@ red_obstacle	红色	(1.8, 1.8, 0)	0.3 m	5.0 m
 green_obstacle	绿色	(-1.8, 1.8, 0)	0.3 m	5.0 m
 blue_no_fly	    蓝色	(0, -2.2, 0)	0.5 m	3.0 m
 部署方式:
+```bash
 cd ~/PX4-Autopilot/Tools/simulation/gazebo-classic/sitl_gazebo-classic/worlds
 mv empty.world empty.world.original          # 备份原始空世界
 ln -s task_world.world empty.world # 软链接指向障碍物世界
+```
 ## 6.启动仿真与执行任务
 **终端1：启动仿真与执行任务**
 ```bash
@@ -95,3 +97,19 @@ rosbag record -O ~/mission_data.bag \
 source ~/week3_ws/devel/setup.bash
 rosrun week3_offboard flight_manual_demo.py
 ```
+## Gazebo障碍物仿真场景
+![Gazebo场景截图](img/gazebo_scene.png)
+## 7.错误及解决
+### 1.
+错误：Preflight Fail: height estimate error
+原因：EKF 检查不通过，自动上锁
+解决：param set COM_ARM_EKF_* 0 跳过 EKF 检查，并用 commander arm -f 强制解锁
+### 2.
+错误：PX4 server already running
+原因：有未关闭的仿真
+解决：pkill -9 -f px4; pkill -9 -f gzserver; pkill -9 -f gzclient
+### 3.
+错误：gazebo没有障碍物
+原因：PX4 使用了默认的 empty.world
+解决：把task_world.world设为默认 ln -s task_world.world empty.world
+
