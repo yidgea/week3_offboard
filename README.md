@@ -1,52 +1,97 @@
-## 开发环境
-Ubuntu 20.04 LTS
-ROS Noetic
-PX4-Autopilot v1.14.3
-MAVROS
-Gazebo11（Gazebo Classic）
-## 完整启动流程
-### 终端1：PX4 SITL + Gazebo图形仿真
+# PX4 Offboard 任务二
+
+---
+
+## 1. 环境要求
+
+- **Ubuntu 20.04**
+- **ROS Noetic** 
+- **Gazebo Classic 11**
+- **MAVROS** 及相关工具
+- **PX4-Autopilot v1.14.3** （SITL 仿真）
+- Python 3.8+ 及以下库：`rospy`, `matplotlib`, `pandas`, `numpy`
+
+---
+
+## 2. 安装依赖
+
+```bash
+# 安装 ROS Noetic 和 Gazebo（如已安装可跳过）
+sudo sh -c 'echo "deb http://packages.ros.org/ros/ubuntu focal main" > /etc/apt/sources.list.d/ros-latest.list'
+sudo apt-key adv --keyserver 'hkp://keyserver.ubuntu.com:80' --recv-key C1CF6E31E6BADE8868B172B4F42ED6FBAB17C654
+sudo apt update
+sudo apt install ros-noetic-desktop-full python3-rosdep python3-rosinstall python3-rosinstall-generator python3-wstool build-essential -y
+
+# 初始化 rosdep
+sudo rosdep init
+rosdep update
+
+# 安装 MAVROS
+sudo apt install ros-noetic-mavros ros-noetic-mavros-extras -y
+wget https://raw.githubusercontent.com/mavlink/mavros/master/mavros/scripts/install_geographiclib_datasets.sh
+chmod +x install_geographiclib_datasets.sh
+sudo ./install_geographiclib_datasets.sh
+
+# 安装绘图依赖
+pip3 install matplotlib pandas numpy
+```
+## 3.编译PX4 SITL
+```bash
+cd ~
+git clone https://github.com/PX4/PX4-Autopilot.git --branch v1.14.3 --recursive
+cd PX4-Autopilot
+git submodule update --init --recursive
+make px4_sitl gazebo-classic   
+```
+## 4.创建工作空间与飞行脚本
+```bash
+mkdir -p ~/week3_ws/src
+cd ~/week3_ws/src
+catkin_create_pkg week3_offboard rospy mavros_msgs geometry_msgs std_msgs
+cd ~/week3_ws
+catkin_make
+source devel/setup.bash 
+```
+编写flight_manual_demo.py脚本并赋予权限
+```bash
+chmod +x ~/week3_ws/src/week3_offboard/src/flight_manual_demo.py
+```
+编译并加载环境：
+```bash
+cd ~/week3_ws && catkin_make && source devel/setup.bash
+```
+## 5.障碍物世界部署
+本任务在 PX4 默认空世界基础上添加了三个彩色圆柱障碍物：task_world.world
+名称	         颜色	 坐标 (x,y,z)	 半径	 高度
+red_obstacle	红色	(1.8, 1.8, 0)	0.3 m	5.0 m
+green_obstacle	绿色	(-1.8, 1.8, 0)	0.3 m	5.0 m
+blue_no_fly	    蓝色	(0, -2.2, 0)	0.5 m	3.0 m
+部署方式:
+cd ~/PX4-Autopilot/Tools/simulation/gazebo-classic/sitl_gazebo-classic/worlds
+mv empty.world empty.world.original          # 备份原始空世界
+ln -s task_world.world empty.world # 软链接指向障碍物世界
+## 6.启动仿真与执行任务
+**终端1：启动仿真与执行任务**
 ```bash
 cd ~/PX4-Autopilot
-rm -rf build
-export LIBGL_ALWAYS_SOFTWARE=1
-export GAZEBO_MODEL_PATH=${PWD}/Tools/simulation/gazebo-classic/sitl_gazebo/models
+export LIBGL_ALWAYS_SOFTWARE=1   
+# 若使用软链接，直接 make 即可；否则加环境变量
 make px4_sitl gazebo
 ```
-### 终端 2：启动 MAVROS
+**终端 2：MAVROS**
 ```bash
-source ~/week3_ws/devel/setup.bash
 roslaunch mavros px4.launch fcu_url:="udp://:14540@127.0.0.1:14557"
 ```
-### 终端 3：验证通信链路
+**终端 3：录制 rosbag**
 ```bash
-运行
-source ~/week3_ws/devel/setup.bash
-rostopic echo /mavros/state
-```
-### 终端 4：运行 Offboard 航线控制节点
+rosbag record -O ~/mission_data.bag \
+  /mavros/local_position/pose \
+  /mavros/local_position/velocity_local \
+  /mavros/imu/data \
+  /mavros/state
+  ```
+**终端 4：运行自主飞行脚本**
 ```bash
 source ~/week3_ws/devel/setup.bash
-rosrun week3_offboard offboard_square.py
+rosrun week3_offboard flight_manual_demo.py
 ```
-## 话题说明
-### /mavros/setpoint_position/local (Publisher)
-发布 ENU 坐标系目标位置指令。
-PX4 进入 Offboard 模式后持续跟踪该话题，是位置控制核心通道；
-程序启动阶段持续发送该话题，满足 PX4 “先收到 setpoint 才能切 Offboard” 强制规则。
-### /mavros/state (Subscriber)
-接收飞控状态：连接状态、当前飞行模式、电机解锁状态。
-作用：实现【飞控未连接，禁止执行解锁】异常保护。
-### ROS Service 双向调用
-***/mavros/set_mode***
-服务类型：SetMode；用于切换 LOITER / OFFBOARD / AUTO.LAND。
-代码内置：OFFBOARD 模式切换失败自动多次重试逻辑。
-****/mavros/cmd/arming***
-服务类型：CommandBool；true = 解锁电机，false = 上锁。
-## 问题
-### 1.MAVROS 启动立刻闪退
-原因：缺少 GeographicLib 地理数据集
-解决：运行 install_geographiclib_datasets.sh 脚本安装。
-### 2.Gazebo 窗口不弹出
-原因：VMware 虚拟机图形渲染冲突；
-解决：使用环境变量软渲染 export LIBGL_ALWAYS_SOFTWARE=1
