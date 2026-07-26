@@ -61,11 +61,14 @@ chmod +x ~/week3_ws/src/week3_offboard/src/flight_manual_demo.py
 cd ~/week3_ws && catkin_make && source devel/setup.bash
 ```
 ## 5.障碍物世界部署
-本任务在 PX4 默认空世界基础上添加了三个彩色圆柱障碍物：task_world.world
-名称	         颜色	 坐标 (x,y,z)	 半径	 高度
-red_obstacle	红色	(1.8, 1.8, 0)	0.3 m	5.0 m
-green_obstacle	绿色	(-1.8, 1.8, 0)	0.3 m	5.0 m
-blue_no_fly	    蓝色	(0, -2.2, 0)	0.5 m	3.0 m
+本任务在 PX4 默认空世界基础上添加了三个彩色圆柱障碍物：task_world.world  
+| 名称	| 颜色 | 坐标 (x,y,z) | 半径 | 高度 |
+| --- | --- | --- | --- | --- |
+| red_obstacle |	红色	| (1.8, 1.8, 0) |	0.3 m	| 5.0 m |
+| green_obstacle	| 绿色	| (-1.8, 1.8, 0) |	0.3 m |	5.0 m |
+| blue_no_fly  | 蓝色	| (0, -2.2, 0) | 0.5m |	3.0 m |
+
+|
 部署方式:
 ```bash
 cd ~/PX4-Autopilot/Tools/simulation/gazebo-classic/sitl_gazebo-classic/worlds
@@ -116,18 +119,18 @@ rostopic echo -b flight_record.bag -p /mavros/altitude > altitude.csv
 ![Gazebo障碍物仿真界面](img/gazebo_scene.png)
 ## 7.错误及解决
 ### 1.
-错误：Preflight Fail: height estimate error
-原因：EKF 检查不通过，自动上锁
-解决：param set COM_ARM_EKF_* 0 跳过 EKF 检查，并用 commander arm -f 强制解锁
+错误：Preflight Fail: height estimate error  
+原因：EKF 检查不通过，自动上锁  
+解决：param set COM_ARM_EKF_* 0 跳过 EKF 检查，并用 commander arm -f 强制解锁  
 ### 2.
-错误：PX4 server already running
-原因：有未关闭的仿真
-解决：pkill -9 -f px4; pkill -9 -f gzserver; pkill -9 -f gzclient
+错误：PX4 server already running  
+原因：有未关闭的仿真  
+解决：pkill -9 -f px4; pkill -9 -f gzserver; pkill -9 -f gzclient  
 ### 3.
-错误：gazebo没有障碍物
-原因：PX4 使用了默认的 empty.world
-解决：把task_world.world设为默认 ln -s task_world.world empty.world
-## 关键话题与服务说明
+错误：gazebo没有障碍物  
+原因：PX4 使用了默认的 empty.world  
+解决：把task_world.world设为默认 ln -s task_world.world empty.world  
+## 关键话题与服务说明 
 
 本次任务中，节点通过 MAVROS 与 PX4 通信，主要使用了以下话题和服务：
 
